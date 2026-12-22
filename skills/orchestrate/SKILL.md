@@ -60,6 +60,11 @@ Read a reference only when its step needs it.
 - Never declare completion from a success report alone. Check the artifacts and the evidence.
 - Roles and skills grant no tools, accounts or permissions.
 - Never claim parallel work, enforced isolation, a model or an effort setting that was not actually applied.
+- Stop retrying a stall. When an agent reports the same failure twice or a stage makes no progress, hand the work on with the failure evidence (stronger model or higher effort), narrow it, or decide yourself.
+- After three failed fix rounds on the same check in total, counting every agent, model and effort, stop and go to the user with the failing output, what each round tried and the suspected cause. Do not start a fourth round on your own.
+- When an agent hangs, dies or is stopped before it delivers, tell the user at once what stopped and what is missing, and ask whether to restart it unless the user already said to keep going. Never leave it for the final report.
+- Resume a finished agent at most twice, and number each one: start the message with `Resume 1/2` or `Resume 2/2`. Every message that restarts a finished agent counts, short questions too. After 2/2, spawn a fresh agent with a handoff.
+- Before asking the user about approach or priority, apply the decision guide the user's or project's instructions name, if any (such as a note on how the user decides), and name the principle used in one report line. Still ask for gated actions, hard-to-reverse changes, scope changes, facts only the user knows, and cases the guide does not settle. Put the guide's path in assignments that need judgment.
 - Explicit user pins (model, role, tool) and cost or usage limits win. Keep the main session's model; never claim to have changed it.
 
 ## Assignment template
