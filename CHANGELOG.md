@@ -4,14 +4,21 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## Unreleased
 
-Verification rules from the Claude Code team's post on how it verifies AI-written code.
+Verification rules from the Claude Code team's post on how it verifies AI-written code, and stopping rules where the orchestrator reads them.
 
 ### Added
 
 - A change never edits the check that judges it: the author does not modify the tests, fixtures, expected outputs, verify scripts or review rules used to accept its own change. The assignment template's read-only access names those checks, and a diff that also changes its checks has those changes reviewed on their own before a pass is trusted.
 - Bring in the user when the same check still fails after three fix rounds in total, counting every agent, model and effort, with the failing output, what each round tried and the suspected cause.
 - Code verification starts with an end-to-end run of the change itself (real app, API call or query) where one exists, and the assignment template's Verify field asks for it.
+- When an agent hangs, dies or is stopped before it delivers, the orchestrator tells the user at once and asks whether to restart it.
+- Resumes are numbered in the message (`Resume 1/2`, `Resume 2/2`), and every message that restarts a finished agent counts.
+- Before asking the user about approach or priority, the orchestrator applies the decision guide the user's or project's instructions name. This replaces local edits to the installed `SKILL.md`, which block a reinstall.
 - The final report lists rule candidates, a miss caught in two or more places, for the user's approval; the team does not write them into instructions or memory.
+
+### Changed
+
+- The limits on stalls, failed fix rounds and resumes moved from `references/collaboration.md` to "Rules that always apply" in `SKILL.md`, because sessions rarely opened the reference.
 
 ## 2.2.2 - 2026-11-18
 
