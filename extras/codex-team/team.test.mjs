@@ -31,7 +31,7 @@ test('file ownership rejects escapes and distinguishes siblings',()=>{
 });
 
 test('programs are never picked from the project folder',{skip:process.platform!=='win32'},t=>{
-  const dir=tempDir(t,'codex-team-which-');
+  const dir=fs.realpathSync.native(tempDir(t,'codex-team-which-'));  // where.exe prints long names, and TEMP can be a short one (RUNNER~1)
   const repo=path.join(dir,'repo'), onPath=path.join(dir,'on-path');
   for(const folder of [repo,onPath]){
     fs.mkdirSync(folder);
