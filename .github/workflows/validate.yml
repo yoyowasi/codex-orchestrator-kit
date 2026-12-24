@@ -17,11 +17,11 @@ jobs:
         python: ['3.11', '3.12']
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
       - name: Generated files match src/
@@ -34,3 +34,21 @@ jobs:
         run: node extras/codex-team/team.test.mjs
       - name: Workflow scripts
         run: node tests/workflows.test.mjs
+
+  # Its own job, so that a missing version bump does not hide the test results.
+  version:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0  # check_version.py needs the history
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Plugin changes carry a new version
+        # On a pull request HEAD is the merge commit, so its first parent is the target branch.
+        # On main the check compares with the commit that set the current version.
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+        run: python scripts/check_version.py $BASE

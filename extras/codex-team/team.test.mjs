@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
 import {normalizeOwned,scopesOverlap,TeamControl,parseModels,teamModels,modelSettings,coordinatorModel,
-  coordinatorInstructions,teamTools,flagValue,startOptions,Rpc,TeamLink,DEFAULT_TEAM_MODELS,serveMcp} from './codex-team.mjs';
+  coordinatorInstructions,teamTools,flagValue,startOptions,Rpc,TeamLink,DEFAULT_TEAM_MODELS,serveMcp,resolveCodex,pythonCommand} from './codex-team.mjs';
 import {PassThrough} from 'node:stream';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
@@ -28,6 +28,35 @@ test('file ownership rejects escapes and distinguishes siblings',()=>{
   assert.throws(()=>normalizeOwned(root,['src/*']));
   assert.equal(scopesOverlap('src','src/pages'),true);
   assert.equal(scopesOverlap('src/pages','src/pages-other'),false);
+});
+
+test('programs are never picked from the project folder',{skip:process.platform!=='win32'},t=>{
+  const dir=tempDir(t,'codex-team-which-');
+  const repo=path.join(dir,'repo'), onPath=path.join(dir,'on-path');
+  for(const folder of [repo,onPath]){
+    fs.mkdirSync(folder);
+    for(const name of ['codex.exe','py.exe'])fs.writeFileSync(path.join(folder,name),'');
+  }
+  // A planted npm layout: codex.cmd next to node_modules/@openai/codex/bin/codex.js.
+  fs.writeFileSync(path.join(repo,'codex.cmd'),'');
+  fs.mkdirSync(path.join(repo,'node_modules','@openai','codex','bin'),{recursive:true});
+  fs.writeFileSync(path.join(repo,'node_modules','@openai','codex','bin','codex.js'),'');
+  const back=process.cwd(), saved=process.env.PATH, launcher=process.env.CODEX_TEAM_PYTHON;
+  delete process.env.CODEX_TEAM_PYTHON;
+  try{
+    process.chdir(repo);
+    process.env.PATH=`${onPath};${process.env.SystemRoot}\\System32`;
+    assert.deepEqual(resolveCodex(),[path.join(onPath,'codex.exe')]);
+    assert.deepEqual(pythonCommand(),[path.join(onPath,'py.exe'),'-3','-X','utf8']);
+    process.env.PATH=`${process.env.SystemRoot}\\System32`;
+    assert.throws(resolveCodex,/not found/);
+    assert.throws(pythonCommand,/not found/);
+    process.env.CODEX_TEAM_PYTHON='C:\\Python\\python.exe';
+    assert.deepEqual(pythonCommand(),['C:\\Python\\python.exe','-X','utf8']);
+  }finally{
+    process.chdir(back);process.env.PATH=saved;
+    if(launcher===undefined)delete process.env.CODEX_TEAM_PYTHON;else process.env.CODEX_TEAM_PYTHON=launcher;
+  }
 });
 
 test('dispatcher refuses conflicting writes before starting a worker turn',async t=>{

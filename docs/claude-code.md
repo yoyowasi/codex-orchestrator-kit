@@ -43,7 +43,7 @@ Install only the packs whose roles you reuse. Every installed agent's descriptio
 
 ## Update
 
-Plugins carry the release version, so an update arrives when a new version is published:
+Plugins carry the release version, and Claude Code keeps an installed plugin on its copy until that version changes, so an update arrives when a new version is published:
 
 ```sh
 claude plugin marketplace update codex-orchestrator-kit
@@ -152,7 +152,7 @@ The core plugin ships two fixed-round pipelines, used only when you ask for them
 
 | Command | What it does | Input |
 |---|---|---|
-| `/orchestra:team-review` | Read-only code review: one agent scopes the change, then correctness, security and missing-test lenses run in parallel, and a fresh verifier tries to refute every finding. Returns only findings that survived, plus the dropped ones and any lens that failed. | a target, such as `the changes on this branch against main`, or JSON `{"target": "...", "focus": "..."}`; default is the uncommitted diff |
+| `/orchestra:team-review` | Read-only code review: one agent scopes the change, then correctness, security and missing-test lenses run in parallel, and a fresh verifier per lens tries to refute every finding. Returns only findings that survived, plus the dropped ones and any lens that failed. | a target, such as `the changes on this branch against main`, or JSON `{"target": "...", "focus": "..."}`; default is the uncommitted diff |
 | `/orchestra:team-research` | Sourced research: plans 3 to 6 sub-questions, researches each, checks every claim against its cited source, then writes a cited answer with uncertainty and open questions. Besides the answer and the verified and dropped claims, it returns the sub-questions, the ones that returned nothing, the research gaps and the scope assumptions, so lost coverage is visible. | a question, or JSON `{"question": "...", "depth": "quick"}` with depth `quick`, `standard` (default) or `deep` |
 
 ```text
@@ -160,7 +160,7 @@ The core plugin ships two fixed-round pipelines, used only when you ask for them
 /orchestra:team-research {"question": "Which EU rules apply to storing customer voice recordings?", "depth": "quick"}
 ```
 
-Each stage uses the installed role agent (`orchestra:<id>`, then `<id>`) and falls back to a general agent with a one-line role brief only when neither agent type exists; any other stage failure is reported as a failed stage, not rerun without the role. The scripts set no model per stage, so every stage runs on your session's model (or on `CLAUDE_CODE_SUBAGENT_MODEL` when you set it). The review stages are told not to change files; the reviewers' shell access means that is instruction-level. The research stages are told not to write files either, and the researcher role has write tools.
+Each stage uses the installed role agent (`orchestra:<id>`, then `<id>`) and falls back to a general agent with a one-line role brief only when neither agent type exists; any other stage failure is reported as a failed stage, not rerun without the role. The scripts set no model per stage, so every stage runs on your session's model (or on `CLAUDE_CODE_SUBAGENT_MODEL` when you set it). The review stages are told not to change files; the reviewers' shell access means that is instruction-level. The research stages are told not to write files either, but the researcher role has write tools and the evidence-reviewer role has a shell, so that is instruction-level too.
 
 Workflows are available on paid plans. On Pro, enable "Dynamic workflows" in `/config`. `CLAUDE_CODE_DISABLE_WORKFLOWS=1` turns them off. Non-interactive runs (`claude -p`) need an allow rule in your permission settings: `Workflow` allows every workflow, and `Workflow(<name>)` allows one by name. Whether a plugin workflow's rule uses `team-review` or `orchestra:team-review` is not documented and has not been verified here; check it in your setup.
 
@@ -176,7 +176,8 @@ Every role has one access level. These are the generated agent settings and what
 |---|---|---|---|
 | `write` | all others | `disallowedTools: Agent` | none beyond the ownership written into the assignment |
 | `read-shell` | reviewer, security-reviewer, compliance-reviewer | `disallowedTools: Write, Edit, NotebookEdit, Agent` | partial: Bash, PowerShell and MCP tools remain, so the agent can still change files through the shell. "Do not modify files" is an instruction. |
-| `read-only` | architect, evidence-reviewer, accessibility-auditor, user-insights-analyst | `tools: Read, Grep, Glob, WebFetch, WebSearch, SendMessage` | real allowlist: no shell, no MCP tools, no Skill tool. Structured output for Workflow schemas still works. |
+| `read-shell-only` | evidence-reviewer | `disallowedTools: Write, Edit, NotebookEdit, Agent, mcp__*` | MCP tools are really removed, because this role opens outside sources; Bash and PowerShell remain, so "Do not modify files" is an instruction. |
+| `read-only` | architect, accessibility-auditor, user-insights-analyst | `tools: Read, Grep, Glob, WebFetch, WebSearch, SendMessage` | real allowlist: no shell, no MCP tools, no Skill tool. Structured output for Workflow schemas still works. |
 
 A general-purpose agent that runs a role from a missing pack has the general-purpose tool set, so its access level is instruction-level. Subagents also run under your session's permission mode; plugin agents cannot set their own. For hard read-only enforcement beyond this, use permission deny rules or a PreToolUse hook in your own Claude Code settings.
 
@@ -201,9 +202,9 @@ In a git repository, when several agents write code in parallel, the orchestrato
 
 - The skill splits work by context rather than job title, keeps writing single-threaded by default, and tries one agent at a higher effort before adding agents for a problem that is only hard. Every split re-reads its shared inputs, so a large common input multiplies the cost.
 - Each subagent, workflow stage and teammate has its own context window, so a team costs several times a solo session. Agent teams cost the most.
-- `/orchestra:team-review` runs one scope agent, three lens agents and one verifier per finding. `/orchestra:team-research` runs one planner, one researcher per sub-question (3 to 6), one verifier per claim (up to 9 for `quick`, 25 for `standard`, 48 for `deep`) and one writer.
+- `/orchestra:team-review` runs one scope agent, three lens agents and one verifier per lens that found something (one more for every further eight findings in a lens). `/orchestra:team-research` runs one planner, one researcher and one verifier per sub-question (3 to 6), and one writer: at most 8 agents for `quick`, 12 for `standard` and 14 for `deep`. A verifier whose call fails is retried once; one you skip, or one that ends in an API error Claude Code could not recover from, is not, because the script cannot tell the two apart. Its findings or claims come back as unverified; resume the run to ask again.
 - The orchestrator starts with one to three specialists, reuses agents when their context helps, and stops at two review rounds per artifact.
-- Concurrent subagents are capped by `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` (default 20, Claude Code v2.1.217 or later). The skill treats that as a ceiling, not a team size.
+- Concurrent subagents are capped by `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` (Claude Code v2.1.217 or later). The default is 20; from v2.1.349 it depends on the machine's memory, 64 above 4 GB and 32 otherwise. The skill treats that as a ceiling, not a team size, and runs heavy local jobs such as builds and test suites one at a time when less than about 2 GB of memory is available.
 - Installing only the packs you use keeps agent descriptions out of every session's context.
 
 ## Troubleshooting

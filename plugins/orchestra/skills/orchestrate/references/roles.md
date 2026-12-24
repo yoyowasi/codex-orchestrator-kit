@@ -13,7 +13,8 @@ With the plugin install, agents are named `<plugin>:<id>`: `orchestra` (core), `
 | access | What the agent gets | Enforcement |
 |---|---|---|
 | `write` | every tool except Agent | none beyond your assignment's ownership |
-| `read-shell` | no Write, Edit, NotebookEdit or Agent; keeps the shell to run tests and analysis | partial: the shell can still change files, so "do not modify files" is an instruction |
+| `read-shell` | no Write, Edit, NotebookEdit or Agent; keeps the shell to run tests and analysis, and MCP tools | partial: the shell can still change files, so "do not modify files" is an instruction |
+| `read-shell-only` | as `read-shell`, without any MCP tool; for roles that open outside sources | MCP tools are really removed; the shell part is an instruction, as above |
 | `read-only` | only Read, Grep, Glob, WebFetch, WebSearch and SendMessage | real allowlist: no shell, no MCP tools, no Skill tool |
 
 These settings apply only to installed role agents. A role run from its brief in a `general-purpose` agent keeps every tool, so its access level is an instruction.
@@ -26,7 +27,7 @@ Report access honestly: say "read-only by instruction" whenever tools do not enf
 | --- | --- | --- | --- | --- |
 | [architect](roles/architect.md) | `orchestra:architect` | core | read-only | Designs software structure without editing files: component responsibilities, interface and data contracts, work split and integration order; pick it before changes that span modules. |
 | [backend-developer](roles/backend-developer.md) | `orchestra:backend-developer` | core | write | Implements server-side code: APIs, business logic, authentication and authorization, external integrations and data flow; pick it for service or API changes. |
-| [evidence-reviewer](roles/evidence-reviewer.md) | `orchestra:evidence-reviewer` | core | read-only | Independently verifies claims, figures, citations and reasoning in non-code deliverables such as reports, proposals and documentation; pick it before such a deliverable ships. |
+| [evidence-reviewer](roles/evidence-reviewer.md) | `orchestra:evidence-reviewer` | core | read-shell-only | Independently verifies claims, figures, citations and reasoning in non-code deliverables such as reports, proposals and documentation; pick it before such a deliverable ships. |
 | [frontend-developer](roles/frontend-developer.md) | `orchestra:frontend-developer` | core | write | Implements browser-side web UI: screens, components, client state, interactions and responsive layout in the project's framework; pick it for front-end code changes. |
 | [qa-engineer](roles/qa-engineer.md) | `orchestra:qa-engineer` | core | write | Writes and runs unit, integration and end-to-end tests and reproduces reported bugs with evidence; pick it when a change needs new tests, a reproduction or regression proof. |
 | [researcher](roles/researcher.md) | `orchestra:researcher` | core | write | Researches primary and official sources to answer a decision question with citations, dates and stated uncertainty; pick it for desk research before design, analysis or writing. |
@@ -107,4 +108,4 @@ instructions = '''
 '''
 ```
 
-Never set a model in a role file. If the user is working in a clone of the source repository and asks for it, add the file there, run `python scripts/build.py` and `python scripts/build.py --check`, and let the user reinstall; otherwise hand the TOML to the user to submit.
+Never set a model in a role file. If the user is working in a clone of the source repository and asks for it, add the file there, raise `version` in `src/manifest.toml` with a `CHANGELOG.md` entry (installed plugins update only when the version changes), run `python scripts/build.py` and `python scripts/build.py --check`, and let the user reinstall; otherwise hand the TOML to the user to submit.

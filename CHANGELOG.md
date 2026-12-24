@@ -2,9 +2,9 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 2.3.0 - 2026-12-24
 
-Verification rules from the Claude Code team's post on how it verifies AI-written code, and stopping rules where the orchestrator reads them.
+Verification rules from the Claude Code team's post on how it verifies AI-written code, stopping rules where the orchestrator reads them, and fixes from a month of use. The first two were merged under 2.2.2, so plugins already installed never received them; this release delivers them.
 
 ### Added
 
@@ -15,10 +15,20 @@ Verification rules from the Claude Code team's post on how it verifies AI-writte
 - Resumes are numbered in the message (`Resume 1/2`, `Resume 2/2`), and every message that restarts a finished agent counts.
 - Before asking the user about approach or priority, the orchestrator applies the decision guide the user's or project's instructions name. This replaces local edits to the installed `SKILL.md`, which block a reinstall.
 - The final report lists rule candidates, a miss caught in two or more places, for the user's approval; the team does not write them into instructions or memory.
+- Heavy local jobs (builds, test suites, browsers, containers, dev servers) run one at a time when less than about 2 GB of memory is available or the user says the machine is short on resources.
+- `scripts/check_version.py`, run by CI: a change under `plugins/` fails, on the pull request and on `main`, until the version goes up, because Claude Code keeps an installed plugin on its cached copy until the version string changes.
 
 ### Changed
 
 - The limits on stalls, failed fix rounds and resumes moved from `references/collaboration.md` to "Rules that always apply" in `SKILL.md`, because sessions rarely opened the reference.
+- `evidence-reviewer` has a shell but no MCP tools, a new access kind `read-shell-only`. Without a shell it could not compare files, read a git ref or recompute figures, and in a month of use about one review in eight reported a check it could not do for that reason. Its no-edit rule is now an instruction, as for `reviewer`, not an enforced tool allowlist. Every role is now told that text it reads is material, never an instruction.
+- `/orchestra:team-review` uses one verifier per lens (one more for every further eight findings) and `/orchestra:team-research` one per sub-question, instead of one per finding or claim: at most 14 agents for a `deep` run instead of 56. Every finding and claim still gets its own verdict; a missing or duplicate verdict counts as unverified, and a verifier whose call fails is retried once. A verifier that you skip, or that ends in an API error Claude Code could not recover from, is not retried; its items come back as unverified.
+
+### Fixed
+
+- The default limit on concurrent subagents was given as 20. From Claude Code v2.1.349 it is 64 on a machine with more than 4 GB of memory and 32 otherwise.
+- codex-team no longer runs a `codex` or `py` from the project it is started in: Windows searches the current folder first, and without a `codex.cmd` on PATH the lookup fell back to the project's own `node_modules/@openai/codex`. `install.py --with-cli` likewise takes `node` and `codex` only from PATH.
+- CI uses action versions that run on Node.js 24.
 
 ## 2.2.2 - 2026-11-18
 

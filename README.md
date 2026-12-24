@@ -90,7 +90,7 @@ $orchestrate Add sign-up and login to this project. Pick the specialists and mod
 | `agent-dev` | `orchestra-agent-dev` | skill-author, plugin-developer |
 | `codex-only` | none (Codex only) | openai-solution-designer, sites-builder |
 
-Runtime names: Claude Code plugin agents are `orchestra:<id>` or `orchestra-<pack>:<id>` (bare `<id>` with the script install); Codex roles use snake_case (`evidence_reviewer`). Read-only roles: architect, evidence-reviewer, accessibility-auditor, user-insights-analyst, openai-solution-designer. Read-shell roles (may run tests, told not to edit): reviewer, security-reviewer, compliance-reviewer. See [Limits](#limits) for what that really enforces.
+Runtime names: Claude Code plugin agents are `orchestra:<id>` or `orchestra-<pack>:<id>` (bare `<id>` with the script install); Codex roles use snake_case (`evidence_reviewer`). Read-only roles: architect, accessibility-auditor, user-insights-analyst, openai-solution-designer. Read-shell roles (may run tests and comparisons, told not to edit): reviewer, security-reviewer, compliance-reviewer, and evidence-reviewer without MCP tools. See [Limits](#limits) for what that really enforces.
 
 ## Example requests
 
@@ -126,7 +126,7 @@ and give me a list of wording decisions.
 | Topic | Claude Code | Codex |
 |---|---|---|
 | `read-only` roles | Enforced for installed role agents: the tool allowlist is Read, Grep, Glob, WebFetch, WebSearch and SendMessage (no shell, no MCP tools). Instruction-level when the role runs from its brief in a general-purpose agent | Not applied: subagents inherit the parent turn's sandbox and approvals (Codex subagent docs); role files keep `sandbox_mode = "read-only"` for the optional codex-team launcher |
-| `read-shell` roles | Partial: Write, Edit and NotebookEdit are removed, but Bash and PowerShell remain, so "do not modify files" is an instruction | Not applied, as above |
+| `read-shell` roles | Partial: Write, Edit and NotebookEdit are removed, but Bash, PowerShell and MCP tools remain (for evidence-reviewer no MCP tools), so "do not modify files" is an instruction | Not applied, as above |
 | `write` roles | Only the file ownership written into the assignment | Same |
 | No nested teams | Agent tool removed from every role; a general-purpose fallback agent keeps it unless you limit spawn depth | Instruction only in v2 (no depth limit); v1 children get no agent tools at the default depth |
 | Install method | Use the plugins or `install.py --target claude`, never both: both register the same skill and agents | Use `$skill-installer` (`~/.codex/skills/orchestrate`) or `install.py` (`~/.agents/skills/orchestrate`), not both: they write different folders, so the skill would be registered twice |
@@ -151,11 +151,14 @@ This replaces the v1 files with 2.0 files (backups go to `$CODEX_HOME/agent-back
 
 **What changed in 2.2:** nine roles (`dev`: legacy-modernization-engineer, data-engineer, ml-engineer, mobile-developer, ui-designer; `business`: project-manager, compliance-reviewer; `content`: copy-editor, ux-writer). Every role's instructions follow one structure (Before you start, Method, Deliverable, Quality checks, Handoffs and boundaries), and roles and Workflow scripts share one set of severity, priority and claim scales. The new roles arrive with the packs they belong to: rerun your install or update command, then start a new session. Full list: [CHANGELOG.md](CHANGELOG.md).
 
+**What changed in 2.3:** a change may not edit the check that judges it, and the limits on stalls, failed fix rounds and resumes moved into the skill text itself. `evidence-reviewer` has a shell for comparisons and calculations, so its no-edit rule is an instruction, not a blocked tool. Heavy local jobs run one at a time when memory is short. The two Workflow scripts use one verifier per group instead of one per finding or claim. With the plugin install, changes arrive only with a new version: run your update command, then start a new session. Full list: [CHANGELOG.md](CHANGELOG.md).
+
 ## Repository layout
 
 ```text
 src/                     single source: manifest, skill text, role definitions, workflows
 scripts/build.py         generates every platform file from src/
+scripts/check_version.py fails when plugins/ changed without a new version (CI)
 scripts/install.py       installer for Codex, and for Claude Code without plugins
 skills/orchestrate/      generated Codex skill ($skill-installer path)
 codex/agents/            generated Codex custom agents
@@ -174,6 +177,7 @@ No account or model call is needed:
 
 ```sh
 python scripts/build.py --check
+python scripts/check_version.py origin/main
 python -m unittest discover -s tests -p "test_*.py"
 node --check extras/codex-team/codex-team.mjs
 node extras/codex-team/team.test.mjs
@@ -181,7 +185,7 @@ node tests/workflows.test.mjs
 claude plugin validate .    # optional, needs the Claude Code CLI
 ```
 
-These check generated-file drift, the installer (packs, conflicts, backups, manifest, pruning, config editing), the launcher logic and the workflow scripts' syntax. They do not measure how well a model orchestrates.
+These check generated-file drift, plugin changes without a new version, the installer (packs, conflicts, backups, manifest, pruning, config editing), the launcher logic and the workflow scripts' syntax. They do not measure how well a model orchestrates.
 
 ## Optional: codex-team launcher
 
