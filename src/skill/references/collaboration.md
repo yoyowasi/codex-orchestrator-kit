@@ -75,7 +75,7 @@ Start with one to three agents. Never spawn one agent per catalog role. Reuse an
 | Fixed-round pipeline | Workflow scripts `/orchestra:team-review` and `/orchestra:team-research` (`/team-review` and `/team-research` with the script install), only when the user asks |
 
 - Give each agent its peers' names in the assignment. If a message cannot be delivered, relay it yourself with its source and version.
-- Concurrent subagents are capped by `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` (default 20, Claude Code v2.1.217 or later). That is a ceiling, not a target.
+- Concurrent subagents are capped by `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` (Claude Code v2.1.217 or later). The default is 20; from v2.1.349 it depends on the machine's memory, 64 above 4 GB and 32 otherwise. That is a ceiling, not a target.
 - Parallel writers in worktrees start from the default branch, not your HEAD, and return their changes on separate branches or worktree paths; you merge them and resolve conflicts as the integrator.
 - Workflow scripts take no user input once started but pause for agent permission prompts, and need workflows enabled and permitted in this Claude Code setup. This kit's scripts set no per-stage model. Subagents cannot start them.
 - Agent teams (only when `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` is already set): named Agent calls that are not forks and pass no `isolation` become teammates with a shared task list and direct messages. They work only in interactive sessions, one team per session; teammates cannot create teams; token use is much higher. Treat teammates like named subagents under this protocol.

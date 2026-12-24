@@ -1041,6 +1041,26 @@ class InstallTests(unittest.TestCase):
         with mock.patch.object(Path, 'unlink', guarded):
             yield
 
+    @unittest.skipUnless(os.name == 'nt', 'only Windows searches the current folder for programs')
+    def test_programs_in_the_current_folder_are_not_picked(self):
+        planted, on_path = self.root / 'project', self.root / 'on-path'
+        for folder in (planted, planted / 'bin', on_path):
+            folder.mkdir()
+            (folder / 'node.cmd').write_text('@exit 0\n', encoding='utf-8')
+        back = os.getcwd()
+        os.chdir(planted)
+        try:
+            with mock.patch.dict(os.environ, clear=False) as env:
+                for key in [k for k in env if k.lower() == 'nodefaultcurrentdirectoryinexepath']:
+                    env.pop(key)
+                for first in ('', '.', 'bin', os.path.splitdrive(str(planted / 'bin'))[1]):
+                    env['PATH'] = f'{first};{on_path}'
+                    self.assertEqual(module._which('node').lower(), str(on_path / 'node.cmd').lower(), first)
+                env['PATH'] = '.'
+                self.assertIsNone(module._which('node'))
+        finally:
+            os.chdir(back)
+
     def test_failed_skills_dir_move_keeps_the_previous_directory(self):
         self.install()
         source, old = self.repo / 'skills/orchestrate', self.skills / 'orchestrate'

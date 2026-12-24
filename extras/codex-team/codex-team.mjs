@@ -12,8 +12,6 @@ const DIR = path.dirname(FILE);
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const readJson = p => JSON.parse(fs.readFileSync(p, 'utf8'));
 const homeDir = () => process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
-const python = process.env.CODEX_TEAM_PYTHON || 'py';
-const pyArgs = python.toLowerCase().endsWith('py') || python.toLowerCase().endsWith('py.exe') ? ['-3', '-X', 'utf8'] : ['-X', 'utf8'];
 
 function saveJson(file, data) {
   const temp = `${file}.${process.pid}.tmp`;
@@ -21,9 +19,23 @@ function saveJson(file, data) {
   fs.renameSync(temp, file);
 }
 
-function resolveCodex() {
-  const located = spawnSync('where.exe', ['codex.cmd'], {encoding:'utf8', windowsHide:true});
-  for (const shim of (located.stdout || '').trim().split(/\r?\n/)) {
+// Full paths of a program on PATH, never one from the project being worked on: where.exe also searches its current folder,
+// so it runs in DIR, and only paths with a drive or a share count.
+function onPath(name) {
+  const located = spawnSync('where.exe', [name], {encoding:'utf8', windowsHide:true, cwd:DIR});
+  return (located.stdout || '').split(/\r?\n/).map(line => line.trim())
+    .filter(line => path.isAbsolute(line) && path.parse(line).root.length > 1);
+}
+
+// The installed launcher passes the full path of its Python. Without it, a bare 'py' would start one from the project.
+export function pythonCommand() {
+  const python = process.env.CODEX_TEAM_PYTHON || onPath('py.exe')[0];
+  if (!python) throw new Error('Python was not found. Use the installed codex-team launcher, or set CODEX_TEAM_PYTHON.');
+  return [python, ...(/py(\.exe)?$/i.test(python) ? ['-3'] : []), '-X', 'utf8'];
+}
+
+export function resolveCodex() {
+  for (const shim of onPath('codex.cmd')) {
     const packageDir=path.join(path.dirname(shim),'node_modules','@openai','codex');
     const arch=process.arch==='arm64'?'arm64':'x64';
     const triple=arch==='arm64'?'aarch64-pc-windows-msvc':'x86_64-pc-windows-msvc';
@@ -32,13 +44,13 @@ function resolveCodex() {
     const entry = path.join(packageDir, 'bin', 'codex.js');
     if (fs.existsSync(entry)) return [process.execPath, entry];
   }
-  const native = spawnSync('where.exe', ['codex.exe'], {encoding:'utf8', windowsHide:true});
-  const exe = (native.stdout || '').trim().split(/\r?\n/)[0];
+  const [exe] = onPath('codex.exe');
   if (exe && fs.existsSync(exe)) return [exe];
   throw new Error('Codex CLI not found. Run npm install -g @openai/codex, then try again.');
 }
 
 function loadRoles() {
+  const [python, ...pyArgs] = pythonCommand();
   const r = spawnSync(python, [...pyArgs, path.join(DIR, 'windows_helper.py'), 'roles', path.join(homeDir(), 'agents')],
     {encoding:'utf8', windowsHide:true});
   if (r.status !== 0) throw new Error(`Could not read the role files: ${r.stderr || r.error}`);
@@ -113,7 +125,7 @@ export class TeamLink {
 }
 
 function openWindow(manifest, role) {
-  const args=[process.execPath,FILE,'attach',manifest,role];
+  const args=[process.execPath,FILE,'attach',manifest,role], [python,...pyArgs]=pythonCommand();
   const r=spawnSync(python,[...pyArgs,path.join(DIR,'windows_helper.py'),'window',...args],{encoding:'utf8',windowsHide:true});
   if(r.status!==0) throw new Error(`Cannot open a terminal window: ${r.stderr || r.error}`);
 }
@@ -269,7 +281,7 @@ async function serve(manifest) {
     if(!stopped&&fs.existsSync(path.join(dir,'stop.request'))){
       stopped=true;
       // Kill only the exact process tree created by this supervisor.
-      if(team.codex.length>1)spawnSync('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});
+      if(team.codex.length>1)spawnSync('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore',cwd:DIR});
       else child.kill();
     }
   },750);

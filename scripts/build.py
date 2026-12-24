@@ -22,7 +22,7 @@ REPO = Path(__file__).resolve().parents[1]
 SKILL_NAME = "orchestrate"  # fixed: GENERATED_ROOTS and scripts/install.py use this name
 
 PLATFORMS = ("claude", "codex")
-ACCESS_KINDS = ("write", "read-shell", "read-only")
+ACCESS_KINDS = ("write", "read-shell", "read-shell-only", "read-only")
 # The only directories the build may write to or delete from (repo-relative, POSIX).
 GENERATED_ROOTS = ("skills/orchestrate", "codex/agents", "plugins", ".claude-plugin")
 
@@ -30,9 +30,10 @@ GENERATED_ROOTS = ("skills/orchestrate", "codex/agents", "plugins", ".claude-plu
 CLAUDE_ACCESS = {
     "write": ("disallowedTools", "Agent"),
     "read-shell": ("disallowedTools", "Write, Edit, NotebookEdit, Agent"),
+    "read-shell-only": ("disallowedTools", "Write, Edit, NotebookEdit, Agent, mcp__*"),
     "read-only": ("tools", "Read, Grep, Glob, WebFetch, WebSearch, SendMessage"),
 }
-CODEX_SANDBOX = {"write": None, "read-shell": "read-only", "read-only": "read-only"}
+CODEX_SANDBOX = {"write": None, "read-shell": "read-only", "read-shell-only": "read-only", "read-only": "read-only"}
 # One-line meaning of each access kind, written into role briefs. A brief may be injected into a
 # general-purpose agent where nothing enforces the access, so it must be stated as an expectation.
 ACCESS_NOTES = {
@@ -40,6 +41,9 @@ ACCESS_NOTES = {
         "write": "may edit files inside the assignment.",
         "read-shell": "may read, search and run checks such as tests or static analysis, but must not "
                       "modify files (the shell stays available, so this is an instruction, not enforcement).",
+        "read-shell-only": "may read, search and run checks such as comparisons or calculations, but must not modify "
+                           "files (an instruction: the shell stays available) or use MCP tools (removed from the "
+                           "installed role agent; an instruction in a general-purpose agent).",
         "read-only": "may only read and search files and the web; no shell commands and no file changes "
                      "(enforced by the installed role agent's tool allowlist; an instruction in a general-purpose agent).",
     },
@@ -47,6 +51,8 @@ ACCESS_NOTES = {
         "write": "may edit files inside the assignment.",
         "read-shell": "may read, search and run checks such as tests or static analysis, but must not "
                       "modify files (an instruction: subagents inherit the parent's sandbox).",
+        "read-shell-only": "may read, search and run checks such as comparisons or calculations, but must not modify "
+                           "files or use MCP tools (an instruction: subagents inherit the parent's sandbox and tools).",
         "read-only": "may only read and search; no file changes and no commands that change state "
                      "(an instruction: subagents inherit the parent's sandbox).",
     },

@@ -90,7 +90,7 @@ $orchestrate 이 프로젝트에 회원가입과 로그인을 추가해줘. 필�
 | `agent-dev` | `orchestra-agent-dev` | skill-author, plugin-developer |
 | `codex-only` | 없음(Codex 전용) | openai-solution-designer, sites-builder |
 
-실행 시 이름: Claude Code 플러그인 에이전트는 `orchestra:<id>` 또는 `orchestra-<pack>:<id>`(스크립트 설치는 `<id>`), Codex 역할은 밑줄 표기(`evidence_reviewer`)입니다. 읽기 전용 역할은 architect, evidence-reviewer, accessibility-auditor, user-insights-analyst, openai-solution-designer이고, 읽기+셸 역할(테스트 실행 가능, 수정 금지 지시)은 reviewer, security-reviewer, compliance-reviewer입니다. 실제로 무엇이 강제되는지는 [한계](#한계)를 보세요.
+실행 시 이름: Claude Code 플러그인 에이전트는 `orchestra:<id>` 또는 `orchestra-<pack>:<id>`(스크립트 설치는 `<id>`), Codex 역할은 밑줄 표기(`evidence_reviewer`)입니다. 읽기 전용 역할은 architect, accessibility-auditor, user-insights-analyst, openai-solution-designer이고, 읽기+셸 역할(테스트·비교 실행 가능, 수정 금지 지시)은 reviewer, security-reviewer, compliance-reviewer와 MCP 도구가 없는 evidence-reviewer입니다. 실제로 무엇이 강제되는지는 [한계](#한계)를 보세요.
 
 ## 요청 예시
 
@@ -126,7 +126,7 @@ Claude Code에서는 `/orchestra:orchestrate`, Codex에서는 `$orchestrate`를 
 | 항목 | Claude Code | Codex |
 |---|---|---|
 | `read-only` 역할 | 설치된 역할 에이전트는 강제됨: 허용 도구가 Read, Grep, Glob, WebFetch, WebSearch, SendMessage뿐(셸·MCP 도구 없음). 범용 에이전트에 역할 지침을 붙여 실행하면 지시 수준 | 적용 안 됨: 하위 에이전트는 부모 턴의 샌드박스와 승인을 물려받음(Codex 서브에이전트 문서). 역할 파일의 `sandbox_mode = "read-only"`는 선택 설치인 codex-team 런처용으로 남겨 둠 |
-| `read-shell` 역할 | 부분적: Write, Edit, NotebookEdit는 막히지만 Bash·PowerShell이 남아 있어 "파일 수정 금지"는 지시 수준 | 적용 안 됨(위와 같음) |
+| `read-shell` 역할 | 부분적: Write, Edit, NotebookEdit는 막히지만 Bash·PowerShell·MCP 도구가 남아 있어(evidence-reviewer는 MCP 도구도 없음) "파일 수정 금지"는 지시 수준 | 적용 안 됨(위와 같음) |
 | `write` 역할 | 배정에 적은 파일 담당만 적용 | 같음 |
 | 중첩 팀 금지 | 모든 역할에서 Agent 도구 제거. 범용 대체 에이전트는 생성 깊이를 제한하지 않으면 Agent 도구를 가짐 | v2에서는 지시 수준(깊이 제한 없음). v1은 기본 깊이에서 하위 에이전트에 에이전트 도구가 없음 |
 | 설치 방식 | 플러그인과 `install.py --target claude` 중 하나만 사용. 둘 다 같은 스킬과 에이전트를 등록함 | `$skill-installer`(`~/.codex/skills/orchestrate`)와 `install.py`(`~/.agents/skills/orchestrate`) 중 하나만 사용. 서로 다른 폴더에 쓰므로 둘 다 쓰면 스킬이 두 번 등록됨 |
@@ -151,11 +151,14 @@ v1 파일을 2.0 파일로 교체하고(백업 위치 `$CODEX_HOME/agent-backups
 
 **2.2에서 바뀐 점:** 역할 9개가 늘었습니다(`dev`: legacy-modernization-engineer, data-engineer, ml-engineer, mobile-developer, ui-designer; `business`: project-manager, compliance-reviewer; `content`: copy-editor, ux-writer). 모든 역할 지침이 한 구조(Before you start, Method, Deliverable, Quality checks, Handoffs and boundaries)를 따르고, 역할과 Workflow 스크립트가 같은 심각도·우선순위·주장 판정 척도를 씁니다. 새 역할은 해당 팩과 함께 설치되니 쓰던 설치·업데이트 명령을 다시 실행한 뒤 새 세션을 열면 됩니다. 전체 목록: [CHANGELOG.md](CHANGELOG.md).
 
+**2.3에서 바뀐 점:** 변경이 자기를 검사하는 시험을 고치지 못하게 하는 규칙과, 멈춤·재시도·재개 한도가 스킬 본문에 들어갔습니다. `evidence-reviewer`가 셸을 받아 직접 비교하고 계산합니다(수정 금지는 도구 차단이 아니라 지시입니다). 쓸 수 있는 메모리가 부족하면 무거운 로컬 작업을 하나씩 돌립니다. 두 Workflow 스크립트는 지적·주장마다가 아니라 묶음마다 검증자 한 명을 씁니다. 플러그인으로 설치했다면 버전이 올라가야 바뀐 내용이 오므로, 업데이트 명령을 실행한 뒤 새 세션을 열면 됩니다. 전체 목록: [CHANGELOG.md](CHANGELOG.md).
+
 ## 저장소 구조
 
 ```text
 src/                     단일 원본: 매니페스트, 스킬 본문, 역할 정의, 워크플로
 scripts/build.py         src/에서 플랫폼별 파일을 모두 생성
+scripts/check_version.py plugins/가 바뀌었는데 버전이 그대로면 실패(CI)
 scripts/install.py       Codex용, 그리고 플러그인 없는 Claude Code용 설치기
 skills/orchestrate/      생성된 Codex 스킬($skill-installer 경로)
 codex/agents/            생성된 Codex 커스텀 에이전트
@@ -174,6 +177,7 @@ docs/                    플랫폼별 안내와 생성기 계약
 
 ```sh
 python scripts/build.py --check
+python scripts/check_version.py origin/main
 python -m unittest discover -s tests -p "test_*.py"
 node --check extras/codex-team/codex-team.mjs
 node extras/codex-team/team.test.mjs
@@ -181,7 +185,7 @@ node tests/workflows.test.mjs
 claude plugin validate .    # 선택 사항, Claude Code CLI 필요
 ```
 
-생성 파일과 원본의 차이, 설치기(팩, 충돌, 백업, 매니페스트, 정리, 설정 편집), 실행기 로직, 워크플로 스크립트 문법을 확인합니다. 모델이 실제로 얼마나 잘 조율하는지는 측정하지 않습니다.
+생성 파일과 원본의 차이, 버전을 올리지 않은 플러그인 변경, 설치기(팩, 충돌, 백업, 매니페스트, 정리, 설정 편집), 실행기 로직, 워크플로 스크립트 문법을 확인합니다. 모델이 실제로 얼마나 잘 조율하는지는 측정하지 않습니다.
 
 ## 선택 사항: codex-team 실행기
 

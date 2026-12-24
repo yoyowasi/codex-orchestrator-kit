@@ -14,6 +14,7 @@ A `$skill-installer` install registers no roles; every role then runs from its b
 |---|---|---|
 | `write` | nothing extra | none beyond your assignment's ownership |
 | `read-shell` | `sandbox_mode = "read-only"`; the role may run tests and analysis | not applied to subagents: they inherit the parent turn's sandbox and approvals, and the Codex docs say an agent file's `sandbox_mode` does not override that |
+| `read-shell-only` | `sandbox_mode = "read-only"`; as `read-shell`, told not to use MCP tools | not applied, as above; both limits are instructions |
 | `read-only` | `sandbox_mode = "read-only"` | not applied, as above; "do not modify files" is an instruction |
 
 Where `sandbox_mode` is applied, such as in the optional codex-team launcher, read-shell roles are truly read-only: tests or builds that write caches, coverage or build output fail or need approval. Assign that work to a write role, or run it yourself.
@@ -26,7 +27,7 @@ Report access honestly: say "read-only by instruction" whenever tools do not enf
 | --- | --- | --- | --- | --- |
 | [architect](roles/architect.md) | `architect` | core | read-only | Designs software structure without editing files: component responsibilities, interface and data contracts, work split and integration order; pick it before changes that span modules. |
 | [backend-developer](roles/backend-developer.md) | `backend_developer` | core | write | Implements server-side code: APIs, business logic, authentication and authorization, external integrations and data flow; pick it for service or API changes. |
-| [evidence-reviewer](roles/evidence-reviewer.md) | `evidence_reviewer` | core | read-only | Independently verifies claims, figures, citations and reasoning in non-code deliverables such as reports, proposals and documentation; pick it before such a deliverable ships. |
+| [evidence-reviewer](roles/evidence-reviewer.md) | `evidence_reviewer` | core | read-shell-only | Independently verifies claims, figures, citations and reasoning in non-code deliverables such as reports, proposals and documentation; pick it before such a deliverable ships. |
 | [frontend-developer](roles/frontend-developer.md) | `frontend_developer` | core | write | Implements browser-side web UI: screens, components, client state, interactions and responsive layout in the project's framework; pick it for front-end code changes. |
 | [qa-engineer](roles/qa-engineer.md) | `qa_engineer` | core | write | Writes and runs unit, integration and end-to-end tests and reproduces reported bugs with evidence; pick it when a change needs new tests, a reproduction or regression proof. |
 | [researcher](roles/researcher.md) | `researcher` | core | write | Researches primary and official sources to answer a decision question with citations, dates and stated uncertainty; pick it for desk research before design, analysis or writing. |
@@ -109,4 +110,4 @@ instructions = '''
 '''
 ```
 
-Never set a model in a role file. If the user is working in a clone of the source repository and asks for it, add the file there, run `python scripts/build.py` and `python scripts/build.py --check`, and let the user reinstall; otherwise hand the TOML to the user to submit.
+Never set a model in a role file. If the user is working in a clone of the source repository and asks for it, add the file there, raise `version` in `src/manifest.toml` with a `CHANGELOG.md` entry (installed plugins update only when the version changes), run `python scripts/build.py` and `python scripts/build.py --check`, and let the user reinstall; otherwise hand the TOML to the user to submit.

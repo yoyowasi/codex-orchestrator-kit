@@ -295,6 +295,17 @@ class OutputTests(BuildTestCase):
             data = tomllib.loads(self.text(outputs, f"codex/agents/{role_id}.toml"))
             self.assertEqual(data.get("sandbox_mode"), sandbox)
 
+    def test_read_shell_only_role_keeps_the_shell_but_no_mcp_tools(self):
+        outputs = self.render({"roles/source-checker.toml": role_toml(
+            "source-checker", "core", "Checks sources.", "- Compare; never edit files.\n", access="read-shell-only")})
+        keys, fields, _ = frontmatter(self.text(outputs, "plugins/orchestra/agents/source-checker.md"))
+        self.assertEqual(fields["disallowedTools"], "Write, Edit, NotebookEdit, Agent, mcp__*")
+        self.assertNotIn("tools", keys)
+        self.assertEqual(tomllib.loads(self.text(outputs, "codex/agents/source-checker.toml"))["sandbox_mode"], "read-only")
+        for skill in ("plugins/orchestra/skills", "skills"):
+            brief = self.text(outputs, f"{skill}/orchestrate/references/roles/source-checker.md")
+            self.assertRegex(brief, r"\nAccess: `read-shell-only` - .*MCP tools")
+
     def test_codex_only_role_is_absent_from_claude_outputs(self):
         outputs = self.render()
         self.assertIn("codex/agents/codex-helper.toml", outputs)

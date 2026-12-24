@@ -355,6 +355,21 @@ def _oem_encoding() -> str:
         return 'ascii'
 
 
+def _which(name: str) -> str | None:
+    """shutil.which limited to full paths. Windows also searches the current folder and relative PATH entries, so a node.cmd
+    in the folder the installer is called from would run and be written into the launcher."""
+    full = lambda path: os.path.isabs(path) and bool(os.path.splitdrive(path)[0])
+    found = shutil.which(name)
+    if os.name != 'nt' or not found or full(found):
+        return found
+    for folder in os.environ.get('PATH', '').split(os.pathsep):
+        for ext in os.environ.get('PATHEXT', '.COM;.EXE;.BAT;.CMD').split(os.pathsep):
+            path = os.path.join(folder.strip('"'), name + ext)
+            if full(path) and os.path.isfile(path):
+                return path
+    return None
+
+
 def _launcher_shim(codex_home: Path, python: str, node: str, encoding: str) -> bytes:
     """The codex-team.cmd shim, pinning this installation's role/state root and Python.
     These paths are generated on the installing computer and never published."""
@@ -407,13 +422,13 @@ def _plan_codex(repo, release, packs, codex_home, skills_dir, with_cli, bin_dir,
     if with_cli:
         if os.name != 'nt':
             raise ValueError('--with-cli currently supports Windows only. Core skill works on other platforms.')
-        node = shutil.which('node')
+        node = _which('node')
         if not node:
             raise ValueError('Node.js 22 or newer is required for --with-cli.')
         version = subprocess.check_output([node, '--version'], text=True).strip()
         if int(version.lstrip('v').split('.')[0]) < 22:
             raise ValueError('Node.js 22 or newer is required for --with-cli.')
-        if not shutil.which('codex'):
+        if not _which('codex'):
             raise ValueError('Install and sign in to Codex CLI before using --with-cli.')
         for name in CLI_FILES:
             data = _require(repo / 'extras' / 'codex-team' / name).read_bytes()

@@ -19,7 +19,8 @@ A `$skill-installer` install registers no roles; every role then runs from its b
 | access | What the agent gets | Enforcement |
 |---|---|---|
 | `write` | every tool except Agent | none beyond your assignment's ownership |
-| `read-shell` | no Write, Edit, NotebookEdit or Agent; keeps the shell to run tests and analysis | partial: the shell can still change files, so "do not modify files" is an instruction |
+| `read-shell` | no Write, Edit, NotebookEdit or Agent; keeps the shell to run tests and analysis, and MCP tools | partial: the shell can still change files, so "do not modify files" is an instruction |
+| `read-shell-only` | as `read-shell`, without any MCP tool; for roles that open outside sources | MCP tools are really removed; the shell part is an instruction, as above |
 | `read-only` | only Read, Grep, Glob, WebFetch, WebSearch and SendMessage | real allowlist: no shell, no MCP tools, no Skill tool |
 
 These settings apply only to installed role agents. A role run from its brief in a `general-purpose` agent keeps every tool, so its access level is an instruction.
@@ -29,6 +30,7 @@ These settings apply only to installed role agents. A role run from its brief in
 |---|---|---|
 | `write` | nothing extra | none beyond your assignment's ownership |
 | `read-shell` | `sandbox_mode = "read-only"`; the role may run tests and analysis | not applied to subagents: they inherit the parent turn's sandbox and approvals, and the Codex docs say an agent file's `sandbox_mode` does not override that |
+| `read-shell-only` | `sandbox_mode = "read-only"`; as `read-shell`, told not to use MCP tools | not applied, as above; both limits are instructions |
 | `read-only` | `sandbox_mode = "read-only"` | not applied, as above; "do not modify files" is an instruction |
 
 Where `sandbox_mode` is applied, such as in the optional codex-team launcher, read-shell roles are truly read-only: tests or builds that write caches, coverage or build output fail or need approval. Assign that work to a write role, or run it yourself.
@@ -80,4 +82,4 @@ instructions = '''
 '''
 ```
 
-Never set a model in a role file. If the user is working in a clone of the source repository and asks for it, add the file there, run `python scripts/build.py` and `python scripts/build.py --check`, and let the user reinstall; otherwise hand the TOML to the user to submit.
+Never set a model in a role file. If the user is working in a clone of the source repository and asks for it, add the file there, raise `version` in `src/manifest.toml` with a `CHANGELOG.md` entry (installed plugins update only when the version changes), run `python scripts/build.py` and `python scripts/build.py --check`, and let the user reinstall; otherwise hand the TOML to the user to submit.

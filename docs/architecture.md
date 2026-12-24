@@ -24,6 +24,7 @@ plugins/<plugin>/             GENERATED  Claude Code plugins (one per pack)
 .claude-plugin/marketplace.json  GENERATED  Claude Code marketplace
 
 scripts/build.py              generator (Python 3.11+, standard library only)
+scripts/check_version.py      fails when plugins/ changed without a new version (CI)
 scripts/install.py            installer for Codex and for Claude Code without plugins
 extras/codex-team/            optional Windows multi-window launcher (Codex only)
 tests/                        unit tests (build, install, workflow scripts); launcher tests live in extras/codex-team
@@ -35,7 +36,7 @@ tests/                        unit tests (build, install, workflow scripts); lau
 id = "evidence-reviewer"        # required. kebab-case, equals the file stem, unique
 pack = "core"                   # required. a key of [packs] in src/manifest.toml
 description = "..."             # required. one English sentence, at most 200 characters: what it does + "pick it ..."
-access = "read-only"            # optional. "write" (default) | "read-shell" | "read-only"
+access = "read-shell-only"      # optional. "write" (default) | "read-shell" | "read-shell-only" | "read-only"
 platforms = ["claude", "codex"] # optional. defaults to the pack's platforms
 instructions = '''
 Role-specific instructions in English, under the five headings below.
@@ -74,13 +75,14 @@ Ownership and boundaries between roles are part of the contract: when one role's
 |---|---|---|
 | `write` | `disallowedTools: Agent` | (nothing) |
 | `read-shell` | `disallowedTools: Write, Edit, NotebookEdit, Agent` | `sandbox_mode = "read-only"` |
+| `read-shell-only` | `disallowedTools: Write, Edit, NotebookEdit, Agent, mcp__*` | `sandbox_mode = "read-only"` |
 | `read-only` | `tools: Read, Grep, Glob, WebFetch, WebSearch, SendMessage` | `sandbox_mode = "read-only"` |
 
 `SendMessage` must be listed explicitly in a `tools` allowlist, otherwise the subagent cannot message peers. A `tools` allowlist also drops MCP tools.
 
 Limits that the docs must state honestly:
 
-- Claude Code `read-shell` roles still have Bash/PowerShell, so "do not modify files" is an instruction, not enforcement.
+- Claude Code `read-shell` and `read-shell-only` roles still have Bash/PowerShell, so "do not modify files" is an instruction, not enforcement.
 - Codex subagents inherit the parent turn's sandbox and approvals; the Codex subagent docs say `sandbox_mode` in a custom agent file does not override the parent configuration. The key is still generated because the optional codex-team launcher applies it.
 - `Agent` is removed from every Claude role so subagents cannot build nested teams.
 
@@ -146,6 +148,13 @@ python scripts/build.py --check   # exit 1 and list files that differ (CI)
 ```
 
 Exit codes: 0 success, 1 drift found by `--check`, 2 an invalid source or a file-system error (one line, no traceback).
+
+**Bump `version` in `src/manifest.toml` in every change that touches `plugins/`.** Claude Code keeps an installed plugin on its cached copy until the version string changes, so a change merged under the old version never reaches plugin users. CI enforces it on pull requests and on pushes to `main`. Merge with a merge commit or a squash: on `main` the check compares with the commit that set the version, so after a rebase merge or a direct push of several commits, plugin commits that follow the version commit are reported although they were published together.
+
+```sh
+python scripts/check_version.py origin/main   # exit 1 when plugins/ changed since that commit and the version did not go up
+python scripts/check_version.py               # the same against the commit that set the current version (what CI runs on main)
+```
 
 Python API used by tests: `build.render(src: Path) -> dict[str, bytes]` (repo-relative POSIX path → file bytes, no I/O besides reading `src`), `build.write(outputs, root: Path)`, `build.check(outputs, root: Path) -> list[str]` (differing or stale paths).
 
